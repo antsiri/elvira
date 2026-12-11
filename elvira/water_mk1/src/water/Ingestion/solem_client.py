@@ -251,6 +251,6 @@ class SolemClient:
             cursor += step
         merged: dict[str, dict[str, Any]] = {}
         for a, b in tqdm(bounds, desc='MySOLEM counter', unit='block'):
-            for tick in self.extract_ticks*(self.get_sensor_data(module_id, a, b), input_id):
+            for tick in self.extract_ticks(self.get_sensor_data(module_id, a, b), input_id):
                 merged[tick['tickTimestamp']] = tick
-            return [merged[k] for k in sorted(merged)]
+        return [merged[k] for k in sorted(merged)]

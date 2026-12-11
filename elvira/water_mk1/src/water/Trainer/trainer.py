@@ -1,29 +1,30 @@
 """
- * author Antonio Sirignano
- * created on 18-10-2026-11h-20m
- * github: https://github.com/antsiri
- * copyright 2026
+* author Antonio Sirignano
+* created on 18-10-2026-11h-20m
+* github: https://github.com/antsiri
+* copyright 2026
 """
 
 from __future__ import annotations
 
-import joblib
-import pandas as pd
-import numpy as np
-
-from tqdm import tqdm
-from pathlib import Path
 from dataclasses import dataclass
 from itertools import product
+from pathlib import Path
 
+import joblib
+import numpy as np
+import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from tqdm import tqdm
 
 from water.Config.config import Config
 from water.Models.models import BaseModel, DeltaModel, PersistanceBaseline
 from water.Validation.validation import WalkForwardValidator
 
-WP_COL = 'wp_t'
-Y_COL = 'y'
+WP_COL = "wp_t"
+Y_COL = "y"
+
+
 @dataclass(frozen=True)
 class Variant:
     use_wp_t: bool
@@ -31,7 +32,8 @@ class Variant:
 
     @property
     def label(self) -> str:
-        return f'{'delta' if self.delta else 'level'} | {'with' if self.use_wp_t else 'without'} wp_t'
+        return f"{'delta' if self.delta else 'level'} | {'with' if self.use_wp_t else 'without'} wp_t"
+
 
 DEFAULTS_VARIANTS = (
     Variant(use_wp_t=False, delta=False),
@@ -40,19 +42,27 @@ DEFAULTS_VARIANTS = (
     Variant(use_wp_t=True, delta=True),
 )
 
+
 class Evaluator:
     @staticmethod
     def metrics(y_true, y_pred) -> dict:
         y_true, y_pred = np.asarray(y_true, float), np.asarray(y_pred, float)
         return {
-            'n': len(y_true),
-            'mae': mean_absolute_error(y_true, y_pred),
-            'rmse': float(np.sqrt(mean_squared_error(y_true, y_pred))),
-            'r2': r2_score(y_true, y_pred) if len(y_true) > 1 else np.nan,
+            "n": len(y_true),
+            "mae": mean_absolute_error(y_true, y_pred),
+            "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
+            "r2": r2_score(y_true, y_pred) if len(y_true) > 1 else np.nan,
         }
 
+
 class Trainer:
-    def __init__(self, cfg: Config, models: list[BaseModel], validator: WalkForwardValidator, variants: tuple[Variant, ...] = DEFAULTS_VARIANTS):
+    def __init__(
+        self,
+        cfg: Config,
+        models: list[BaseModel],
+        validator: WalkForwardValidator,
+        variants: tuple[Variant, ...] = DEFAULTS_VARIANTS,
+    ):
         self.cfg = cfg
         self.validator = validator
         self.variants = variants
@@ -62,7 +72,7 @@ class Trainer:
         self.results_: pd.DataFrame | None = None
         self.predictions_: pd.DataFrame | None = None
 
-#   HELPER -----------------------------------------------------------------------------------------
+    #   HELPER -----------------------------------------------------------------------------------------
 
     @staticmethod
     def _base_features(features: list[str]) -> list[str]:
@@ -77,43 +87,56 @@ class Trainer:
         m = model.clone()
         return DeltaModel(m, wp_is_features=variant.use_wp_t) if variant.delta else m
 
-#   WALK-FORWARD -----------------------------------------------------------------------------------
+    #   WALK-FORWARD -----------------------------------------------------------------------------------
 
-    def cross_validate(self, df: pd.DataFrame, features: list [str], zones: tuple[int | None, ...] = (0, 1)) -> pd.DataFrame:
+    def cross_validate(
+        self,
+        df: pd.DataFrame,
+        features: list[str],
+        zones: tuple[int | None, ...] = (0, 1),
+    ) -> pd.DataFrame:
         jobs: list[tuple] = []
         for z in zones:
             jobs.append((z, None, self.baseline))
             jobs += [(z, v, m) for v, m in product(self.variants, self.models)]
 
         rows, preds = [], []
-        for z, variant, model in tqdm(jobs, desc='Evaluation', unit='model'):
-            vlabel = 'baseline' if variant is None else self._columns(features, variant)
+        for z, variant, model in tqdm(jobs, desc="Evaluation", unit="model"):
+            vlabel = "baseline" if variant is None else variant.label
             cols = [WP_COL] if variant is None else self._columns(features, variant)
-            zlabel = 'all' if z is None else z
+            zlabel = "all" if z is None else z
             folds = list(self.validator.split(df, z))
-            for k, (tr, te) in enumerate(tqdm(folds, desc='\t{model.name}', leave=False)):
-                est = model.clone() if variant is None else self._wrapo(model, variant)
+            for k, (tr, te) in enumerate(
+                tqdm(folds, desc=f"\t{model.name}", leave=False)
+            ):
+                est = model.clone() if variant is None else self._wrap(model, variant)
                 Xtr, Xte = df[cols].iloc[tr], df[cols].iloc[te]
                 est.fit(Xtr, df[Y_COL].iloc[tr])
                 yhat = est.predict(Xte)
                 ytrue = df[Y_COL].iloc[te].to_numpy()
-                rows.append({
-                    'zone': zlabel,
-                    'variant': vlabel,
-                    'model': est.name if variant else model.name,
-                    'fold': k,
-                    **Evaluator.metrics(ytrue, yhat)
-                })
-                preds.append(pd.DataFrame({
-                    'row': df.index[te],
-                    'giorno': df[self.cfg.date_col].iloc[te].to_numpy(),
-                    'zone': zlabel,
-                    variant: vlabel,
-                    'fold': k,
-                    'model': est.name if variant else model.name,
-                    'y_true': ytrue,
-                    'y_pred': yhat
-                }))
+                rows.append(
+                    {
+                        "zone": zlabel,
+                        "variant": vlabel,
+                        "model": est.name if variant else model.name,
+                        "fold": k,
+                        **Evaluator.metrics(ytrue, yhat),
+                    }
+                )
+                preds.append(
+                    pd.DataFrame(
+                        {
+                            "row": df.index[te],
+                            "giorno": df[self.cfg.date_col].iloc[te].to_numpy(),
+                            "zone": zlabel,
+                            "variant": vlabel,
+                            "fold": k,
+                            "model": est.name if variant else model.name,
+                            "y_true": ytrue,
+                            "y_pred": yhat,
+                        }
+                    )
+                )
 
         self.results_ = pd.DataFrame(rows)
         self.predictions_ = pd.concat(preds, ignore_index=True)
@@ -121,30 +144,31 @@ class Trainer:
 
     def summary(self) -> pd.DataFrame:
         if self.predictions_ is None:
-            raise RuntimeError('Run cross_validate() before.')
+            raise RuntimeError("Run cross_validate() before.")
         p, r = self.predictions_, self.results_
         out = []
-        for (z,  v, m), g in p.groupby(['zone', 'variant', 'model'], sort=False):
+        for (z, v, m), g in p.groupby(["zone", "variant", "model"], sort=False):
             met = Evaluator.metrics(g.y_true, g.y_pred)
-            fold_std = r[(r.zone == z) & (r.varaint == v) & (r.model == m)].mae.std()
-            out.append({
-                'zone': z,
-                'varaint': v,
-                'model': m,
-                **met,
-                'fold_mae_std': fold_std
-            })
+            fold_std = r[(r.zone == z) & (r.variant == v) & (r.model == m)].mae.std()
+            out.append(
+                {"zone": z, "variant": v, "model": m, **met, "fold_mae_std": fold_std}
+            )
         s = pd.DataFrame(out)
-        base = s[s.variant == 'baseline'].set_index('zone').mae
-        s['skill_vs_persistance'] = 1 - s.mae / s.zone.map(base)
-        return s.sort_values(['zone', 'mae']).reset_index(drop=True)
+        base = s[s.variant == "baseline"].set_index("zone").mae
+        s["skill_vs_persistence"] = 1 - s.mae / s.zone.map(base)
+        return s.sort_values(["zone", "mae"]).reset_index(drop=True)
 
-#   PREQUENTIAL ------------------------------------------------------------------------------------
+    #   PREQUENTIAL ------------------------------------------------------------------------------------
 
-    def prequential(self, df: pd.DataFrame, features: list[str],
-                    model: BaseModel, variant: Variant, zone: int | None = None,
-                    refit_every: int = 1,
-                    ) -> pd.DataFrame:
+    def prequential(
+        self,
+        df: pd.DataFrame,
+        features: list[str],
+        model: BaseModel,
+        variant: Variant,
+        zone: int | None = None,
+        refit_every: int = 1,
+    ) -> pd.DataFrame:
         cfg = self.cfg
         cols = self._columns(features, variant)
         dates = pd.DatetimeIndex(df[cfg.date_col])
@@ -155,7 +179,11 @@ class Trainer:
         est = None
         out = []
         n_eval = 0
-        for d in tqdm(np.sort(dates[pos].unique()), desc=f'Prequential {model.name}', unit='giorno'):
+        for d in tqdm(
+            np.sort(dates[pos].unique()),
+            desc=f"Prequential {model.name}",
+            unit="giorno",
+        ):
             d = pd.Timestamp(d)
             test_pos = pos[dates[pos] == d]
             train_pos = pos[dates[pos] <= d - horizon]
@@ -167,48 +195,70 @@ class Trainer:
                 est = self._wrap(model, variant)
                 est.fit(df[cols].iloc[train_pos], df[Y_COL].iloc[train_pos])
             n_eval += 1
-            out.append(pd.DataFrame({
-                'giorno': d,
-                'zone': zones[test_pos],
-                'y_true': df[Y_COL].iloc[test_pos].to_numpy(),
-                'y_pred': est.predict(df[cols].iloc[test_pos]),
-                'persistance': df[WP_COL].iloc[test_pos].to_numpy(),
-            }))
+            out.append(
+                pd.DataFrame(
+                    {
+                        "giorno": d,
+                        "zone": zones[test_pos],
+                        "y_true": df[Y_COL].iloc[test_pos].to_numpy(),
+                        "y_pred": est.predict(df[cols].iloc[test_pos]),
+                        "persistance": df[WP_COL].iloc[test_pos].to_numpy(),
+                    }
+                )
+            )
 
         if not out:
-            raise ValueError('No predictable days: reduc min_train_days')
+            raise ValueError("No predictable days: reduc min_train_days")
         res = pd.concat(out, ignore_index=True)
-        m, b = Evaluator.metrics(res.y_true, res.y_pred), Evaluator.metrics(res.y_true, res.persistance)
-        tqdm.write(f'Prequential {model.name} [{variant.label}]: MAE {m['mae']:.3f} vs '
-                   f'persistance {b['mae']:.3f} on {len(res)} rows'
-                   )
+        m, b = (
+            Evaluator.metrics(res.y_true, res.y_pred),
+            Evaluator.metrics(res.y_true, res.persistance),
+        )
+        tqdm.write(
+            f"Prequential {model.name} [{variant.label}]: MAE {m['mae']:.3f} vs "
+            f"persistance {b['mae']:.3f} on {len(res)} rows"
+        )
         return res
 
-#   FINAL MODEL ------------------------------------------------------------------------------------
+    #   FINAL MODEL ------------------------------------------------------------------------------------
 
-    def fit_final(self, model: BaseModel, df: pd.DataFrame,
-                  features: list[str], variant: Variant, zone: int | None = None
-                  ) -> tuple[BaseModel, list[str]]:
+    def fit_final(
+        self,
+        model: BaseModel,
+        df: pd.DataFrame,
+        features: list[str],
+        variant: Variant,
+        zone: int | None = None,
+    ) -> tuple[BaseModel, list[str]]:
         cols = self._columns(features, variant)
         d = df if zone is None else df[df[self.cfg.zone_col] == zone]
         est = self._wrap(model, variant)
-        est.fit(d[cols], variant)
-        tqdm.write(f'Final fit {est.name}: {len(d)} rows, {len(cols)} columns')
+        est.fit(d[cols], d[Y_COL])
+        tqdm.write(f"Final fit {est.name}: {len(d)} rows, {len(cols)} columns")
         return est, cols
 
-    def save(self, model: BaseModel, columns: list[str],
-             variant: Variant, zone: int | None = None, path: str | Path | None = None
-             ) -> Path:
-        label = 'pooled' if zone is None else f'zone{zone}'
-        path = Path(path) if path else self.cfg.models_dir / f'{label}.joblib'
-        joblib.dump({
-            'model': model,
-            'columns': columns,
-            'variant': variant,
-            'zone': zone,
-            'horizon_days': self.cfg.horizon_days,
-            'target': self.cfg.target,
-        }, path)
+    def save(
+        self,
+        model: BaseModel,
+        columns: list[str],
+        variant: Variant,
+        zone: int | None = None,
+        path: str | Path | None = None,
+    ) -> Path:
+        label = "pooled" if zone is None else f"zone{zone}"
+        path = Path(path) if path else self.cfg.models_dir / f"{label}.joblib"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(
+            {
+                "model": model,
+                "columns": columns,
+                "variant": variant,
+                "zone": zone,
+                "horizon_days": self.cfg.horizon_days,
+                "target": self.cfg.target,
+            },
+            path,
+        )
         return path
 
     @staticmethod

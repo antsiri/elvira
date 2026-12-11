@@ -72,7 +72,8 @@ class SolemImporter:
         cfg = self.cfg
         r = readings.copy()
         r['gap_h'] = r['ts'].diff().dt.total_seconds() / 3600
-        r['rate'] = r['value'] / r['gap_h']
+        eff_h = pd.concat({'before': r['gap_h'], 'after': r['gap_h'].shift(-1)}, axis=1).min(axis=1)
+        r['rate'] = r['value'] / eff_h
         flow = r[r['rate'] > cfg.solem_flow_threshold_lhp].copy()
         if flow.empty:
             return pd.DataFrame(columns=['start', 'end', 'liters', 'n_lectures', 'min_duration'])

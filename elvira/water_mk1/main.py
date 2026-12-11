@@ -61,7 +61,7 @@ def load_dataset(cfg: Config) -> tuple[pd.DataFrame, pd.DataFrame, FeaturesBuild
     loader = DataLoader(cfg=cfg)
     daily = loader.drop_partail_days(loader.load_daily())
     fb = FeaturesBuilder(cfg=cfg)
-    everything = fb.build(daily=daily, required_target=False)
+    everything = fb.build(daily=daily, require_target=False)
     labelled = (everything.dropna(subset=[fb.target_col] + fb.features_names_ + [fb.baseline_col]).reset_index(drop=True))
     return labelled, everything, fb
 
@@ -171,7 +171,40 @@ def run_solem_probe(cfg: Config, args: argparse.Namespace) -> None:
         say('It is necessary a parser. We need to run for the first time so see a json structure')
 
 def run_solem_sync(cfg: Config, args: argparse.Namespace) -> None:
-    raise NotImplementedError
+    from water.Solem.solem import SolemImporter
+    from water.Ingestion.solem_client import SolemClient
+
+    client = SolemClient()
+    client.login()
+    _, inputs = client.get_module_page(args.module_id)
+    flow = client.flow_inputs(inputs)
+    if len(flow) != 1:
+        raise SystemExit(f'Expected 1 flow sensor in the module, found {len(flow)}')
+
+    def utc_day(day: str) -> datetime:
+        return datetime.fromisoformat(day).replace(tzinfo=timezone.utc)
+
+    end = utc_day(args.end) if args.end else datetime.now(timezone.utc)
+    start = utc_day(args.start) if args.start else end - timedelta(days=args.days)
+    ticks = client.get_flow_ticks(args.module_id, flow[0]['id'], start, end, chunk_days=args.chunk_days)
+    daily = SolemImporter(cfg).build_from_ticks(ticks, min_session_liters=args.min_session_liters)
+
+    RESULT_DIR.mkdir(parents=True, exist_ok=True)
+    out = RESULT_DIR.mkdir(parents=True, exist_ok=True)
+    daily.to_csv(out, index=False)
+    tqdm.write(f'Saved: {out}')
+
+    if cfg.solem_path.exists():
+        ref = pd.read_csv(cfg.solem_path, parse_dates=['day'])
+
+        print(daily.columns.tolist())
+        print(ref.columns.tolist()) 
+
+        cmp = daily.merge(ref, on='day', how='outer', suffixes=('_api', '_csv'))
+        cmp = cmp[(cmp.day >= start.replace(tzinfo=None)) & (cmp.day < end.replace(tzinfo=None))]
+        cmp['diff_L'] = cmp['liters_irrigation_api'].fillna(0) - cmp['liters_irrigation_csv'].fillna(0)
+        tqdm.write('\n=== API vs solem_dailiy_csv (diff_L > 0: API has more liters) ===')
+        tqdm.write(cmp[['day', 'liters_irrigation_api', 'liters_irrigation_csv', 'diff_L']].round({'day': 0, 'liters_irrigation_api': 0, 'liters_irrigation_csv': 0, 'diff_L': 0}).to_string(index=False))
 
 def run_recommend(cfg: Config, args: argparse.Namespace) -> None:
     if not cfg.has_irrigation_range:
@@ -254,7 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--end', help='AAAA-MM-GG (UTC), excluded: if missing, hi value is now')
     p.add_argument('--chunk-days', type=float, default=7, help='Day per request (default 7)')
     p.add_argument('--min-session-liters', type=float, default=0.0, help='discard session under those liters')
-    p.set_defaults(func=run_solem_probe)
+    p.set_defaults(func=run_solem_sync)
 
     return parser
 
@@ -264,4 +297,4 @@ def main() -> None:
     args.func(cfg, args)
 
 if __name__ == '__main__':
-    main()
+    main() 
