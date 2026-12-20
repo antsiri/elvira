@@ -53,7 +53,7 @@ class VineyardEnv:
         if liters < 0:
             raise ValueError("liters must be >= 0")
         if self.day >= self.weather.index[-1]:
-            raise RuntimeError("weather data finisched: call reset()")
+            raise RuntimeError("weather data finished: call reset()")
 
         today = self.weather.loc[self.day]
         self.d = step_depletion(

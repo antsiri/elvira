@@ -19,6 +19,7 @@ from water.Config.config import Config, BASE_DIR
 from water.Data.data import DataLoader
 from water.Features.features import FeaturesBuilder
 from water.Models.models import BaseModel, GradientBoostingModel, PersistanceBaseline, RandomForestModel, RidgeModel, default_models
+from water.Simulation.env import VineyardEnv
 from water.Trainer.trainer import Trainer, Variant
 from water.Validation.validation import WalkForwardValidator
 
@@ -234,6 +235,26 @@ def run_recommend(cfg: Config, args: argparse.Namespace) -> None:
     if rec.note:
         say(f'note: {rec.note}')
 
+def run_simulate(cfg: Config, args: argparse.Namespace) -> None:
+    daily = DataLoader(cfg=cfg).load_daily()
+    weather = daily[daily[cfg.zone_col] == 1]
+    env = VineyardEnv(weather, cfg, seed=args.seed)
+    wp_low = cfg.wp_low if cfg.wp_low is not None else -2.0
+
+    policies = {
+        'nessuna': lambda day, obs: 0.0,
+        'calendario': lambda day, obs: args.liters if day % args.every == 0 else 0.0,
+    }
+    for name, policy in policies.items():
+        obs, done, day, below = env.reset(args.start), False, 0, 0
+        while not done and day < args.days:
+            obs, done = env.step(policy(day, obs))
+            below += obs[cfg.target] < wp_low
+            day += 1
+        liters = env.history_frame()['litri_t'].sum()
+        say(f'{name:>11}: {day} days, {below} under wp_low={wp_low}, '
+            f'{liters:.0f} L, final wp {obs[cfg.target]:.2f}')
+
 #   CLI  -------------------------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -288,6 +309,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--chunk-days', type=float, default=7, help='Day per request (default 7)')
     p.add_argument('--min-session-liters', type=float, default=0.0, help='discard session under those liters')
     p.set_defaults(func=run_solem_sync)
+
+    p = sub.add_parser('simulate', parents=[common], help='Simulated vineyard (FAO-56 bucket)')
+    p.add_argument('--start', default='2026-05-01')
+    p.add_argument('--days', type=int, default=120)
+    p.add_argument('--liters', type=float, default=5000.0)
+    p.add_argument('--every', type=int, default=7)
+    p.add_argument('--seed', type=int, default=0)
+    p.set_defaults(func=run_simulate)
 
     return parser
 
