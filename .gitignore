@@ -1,5 +1,5 @@
 .env
-data/
+/elvira/water_mk1/data/
 **/__pycache__/
 **/*.pyc
 .venv/

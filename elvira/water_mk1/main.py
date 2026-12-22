@@ -19,6 +19,8 @@ from water.Config.config import Config, BASE_DIR
 from water.Data.data import DataLoader
 from water.Features.features import FeaturesBuilder
 from water.Models.models import BaseModel, GradientBoostingModel, PersistanceBaseline, RandomForestModel, RidgeModel, default_models
+from water.Simulation.bucket import SoilParams
+from water.Simulation.calibrate import BOUNDS, calibrate, mae, zone_series
 from water.Simulation.env import VineyardEnv
 from water.Trainer.trainer import Trainer, Variant
 from water.Validation.validation import WalkForwardValidator
@@ -255,6 +257,24 @@ def run_simulate(cfg: Config, args: argparse.Namespace) -> None:
         say(f'{name:>11}: {day} days, {below} under wp_low={wp_low}, '
             f'{liters:.0f} L, final wp {obs[cfg.target]:.2f}')
 
+def run_calibrate(cfg: Config, args: argparse.Namespace) -> None:
+    daily = DataLoader(cfg=cfg).load_daily()
+    z1 = zone_series(daily, 1, cfg).loc[args.start:]
+    z0 = zone_series(daily, 0, cfg).loc[args.start:]
+
+    res = calibrate(z1, cfg, seed=args.seed)
+    say('\n=== calibration on zone 1 ===')
+    for name in BOUNDS:
+        flag = '  <- at the limit' if name in res.at_bounds else ''
+        say(f'{name:>14}: {getattr(res.params, name):8.2f}{flag}')
+    say(f'{"noise_sd":>14}: {res.params.noise_sd:8.2f}')
+
+    obs0 = z0[cfg.target]
+    say(f'zone 1: MAE {res.mae:.3f} (mean {res.mae_mean:.3f}, '
+        f'default params {mae(z1, SoilParams(), cfg):.3f})')
+    say(f'zone 0: MAE {mae(z0, res.params, cfg):.3f} '
+        f'(mean {(obs0 - obs0.mean()).abs().mean():.3f})')
+
 #   CLI  -------------------------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -317,6 +337,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--every', type=int, default=7)
     p.add_argument('--seed', type=int, default=0)
     p.set_defaults(func=run_simulate)
+
+    p = sub.add_parser('calibrate', parents=[common], help='Fit the bucket on zone 1, check on zone 0')
+    p.add_argument('--start', default='2026-01-01', help='Wet soil in winter: depletion starts from 0')
+    p.add_argument('--seed', type=int, default=0)
+    p.set_defaults(func=run_calibrate)
 
     return parser
 
