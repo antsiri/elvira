@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080a14">
+<title>Vigneto Elvira</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>Vigneto Elvira</h1>
+      <p id="subtitle" class="soft">Carico i dati…</p>
+    </div>
+    <nav class="tabs" aria-label="Sezioni">
+      <a href="#oggi">Oggi</a>
+      <a href="#comandi">Comandi</a>
+      <a href="#simulazione">Simulazione</a>
+    </nav>
+  </header>
+
+  <div id="error" class="banner bad" role="alert" hidden>
+    <span id="error-text"></span>
+    <button id="retry" class="btn">Riprova</button>
+  </div>
+
+  <form id="range" class="card range">
+    <h2>Range ottimale, MPa</h2>
+    <label>Minimo <input id="low" type="number" step="0.05" max="0" required></label>
+    <label>Massimo <input id="high" type="number" step="0.05" max="0" required></label>
+    <p id="range-error" class="warn" role="alert"></p>
+  </form>
+
+  <main>
+    <!-- OGGI -->
+    <section id="oggi" class="view">
+      <div class="row">
+        <article class="card wide">
+          <div class="head">
+            <h2>Water potential</h2>
+            <div class="tools">
+              <div id="zones" class="segment" role="group" aria-label="Zona nel grafico">
+                <button data-zone="1">Zona 1</button>
+                <button data-zone="0">Zona 0</button>
+              </div>
+              <label>Giorno <input id="day" type="date"></label>
+            </div>
+          </div>
+          <div id="wp-chart" class="chart tall"></div>
+          <ul id="wp-legend" class="legend"></ul>
+          <details><summary>Dati in tabella</summary><div id="wp-table" class="table"></div></details>
+        </article>
+
+        <article class="card side accent" aria-live="polite">
+          <h2 id="night">Decisione, zona 1</h2>
+          <div>
+            <p id="verdict" class="verdict">…</p>
+            <p id="verdict-liters" class="huge" hidden></p>
+            <p id="verdict-unit" class="unit" hidden>litri</p>
+          </div>
+          <dl id="decision-facts" class="facts"></dl>
+          <div class="stack">
+            <div id="decision-actions" class="buttons"></div>
+            <p class="soft">Anteprima: la valvola non è ancora collegata.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="row">
+        <article class="card third"><h2>Zona 1, irrigata</h2><p id="wp1" class="big">–</p><p id="wp1-text" class="soft"></p></article>
+        <article class="card third"><h2>Zona 0, mai irrigata</h2><p id="wp0" class="big">–</p><p id="wp0-text" class="soft"></p></article>
+        <article class="card half">
+          <h2>Meteo del giorno</h2>
+          <div class="stats">
+            <div><p id="rain" class="mid">–</p><p class="soft">pioggia</p></div>
+            <div><p id="et" class="mid">–</p><p class="soft">acqua persa (ET)</p></div>
+            <div><p id="humidity" class="mid">–</p><p class="soft">umidità media</p></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="row">
+        <article class="card half">
+          <div class="head"><h2 id="liters-title">Litri Solem</h2><strong id="liters-total" class="total"></strong></div>
+          <div id="liters-chart" class="chart short"></div>
+          <p id="liters-last" class="soft"></p>
+          <details><summary>Dati in tabella</summary><div id="liters-table" class="table"></div></details>
+        </article>
+        <article class="card half">
+          <h2>Perché questa decisione</h2>
+          <div id="why" class="stack"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- COMANDI -->
+    <section id="comandi" class="view" hidden>
+      <p class="banner">Anteprima: nessun comando arriva alla valvola. Quello che vedi qui è simulato nel browser.</p>
+      <div class="row">
+        <article class="card wide">
+          <div class="head">
+            <div>
+              <h2>Valvola 01, zona 1</h2>
+              <p id="valve-title" class="big" aria-live="polite">Chiusa</p>
+              <p id="valve-sub" class="soft"></p>
+            </div>
+            <button id="stop" class="btn stop">Ferma subito</button>
+          </div>
+          <svg id="pipe" viewBox="0 0 800 150" role="img" aria-label="Condotta con la valvola, il contatore e la zona 1">
+            <defs>
+              <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e5e7f5"/><stop offset=".3" stop-color="#8087a8"/><stop offset="1" stop-color="#2c3150"/></linearGradient>
+              <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cffafe"/><stop offset="1" stop-color="#0e9bb8"/></linearGradient>
+            </defs>
+            <rect y="70" width="800" height="34" rx="6" fill="url(#metal)"/>
+            <rect y="79" width="232" height="15" fill="url(#water)"/>
+            <rect class="flow" x="268" y="79" width="532" height="15" fill="url(#water)"/>
+            <rect x="212" y="58" width="76" height="58" rx="10" fill="url(#metal)"/>
+            <rect x="244" y="28" width="12" height="34" fill="#8087a8"/>
+            <rect class="handle" x="206" y="18" width="88" height="14" rx="7" fill="#c4b5fd"/>
+            <circle cx="500" cy="87" r="40" fill="#141830" stroke="url(#metal)" stroke-width="8"/>
+            <path d="M476 97A26 26 0 1 1 524 97" stroke="#5b6288" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="needle" d="M500 88V66" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
+            <path class="flow" fill="url(#water)" d="M640 106q14 22 0 30q-14 -8 0 -30M700 106q14 22 0 30q-14 -8 0 -30M760 106q14 22 0 30q-14 -8 0 -30"/>
+          </svg>
+          <div>
+            <progress id="valve-progress" max="1" value="0" aria-label="Litri dati"></progress>
+            <div class="head"><span id="valve-done"></span><span id="valve-rate" class="soft"></span></div>
+          </div>
+        </article>
+
+        <article class="card side accent">
+          <h2>Nuova irrigazione</h2>
+          <div><p class="big"><span id="plan-liters"></span> <span class="unit">L</span></p><p id="plan-time" class="soft"></p></div>
+          <label class="field">Litri da dare <input id="liters" type="range" min="500" max="20000" step="1"></label>
+          <button id="use-advice" class="btn"></button>
+          <label class="line">Partenza <input id="start" type="time" value="05:00" required></label>
+          <p id="over" class="warn" role="alert"></p>
+          <div id="plan-actions" class="buttons"></div>
+        </article>
+      </div>
+
+      <div class="row">
+        <article class="card half">
+          <h2>Chi decide</h2>
+          <div id="modes" class="stack" role="group" aria-label="Chi decide">
+            <button data-mode="manual" class="choice"><strong>Manuale</strong>Elvira consiglia, apri e chiudi tu</button>
+            <button data-mode="confirm" class="choice"><strong>Con conferma</strong>Elvira prepara, parte solo se approvi</button>
+            <button data-mode="auto" class="choice"><strong>Automatico</strong>Elvira irriga da sola, entro i limiti</button>
+          </div>
+        </article>
+        <article class="card half">
+          <h2>Limiti di sicurezza</h2>
+          <label class="line">Litri massimi per notte <input id="max-liters" type="number" min="500" max="20000" step="100"></label>
+          <label class="line">Ore massime di apertura <input id="max-hours" type="number" min="1" max="24"></label>
+          <label class="line">Ferma se piove più di (mm) <input id="max-rain" type="number" min="0" max="50"></label>
+          <p class="soft">Valori di esempio, da decidere.</p>
+        </article>
+        <article class="card half">
+          <h2>Registro dei comandi</h2>
+          <ol id="log" class="log"></ol>
+        </article>
+      </div>
+    </section>
+
+    <!-- SIMULAZIONE -->
+    <section id="simulazione" class="view" hidden>
+      <form id="sim-form" class="card controls">
+        <label class="field"><span>Litri ogni volta <output id="sim-liters-out"></output></span><input id="sim-liters" type="range" min="0" max="20000" step="500" value="5000"></label>
+        <label class="field"><span>Ogni quanti giorni <output id="sim-every-out"></output></span><input id="sim-every" type="range" min="1" max="30" value="7"></label>
+        <label>Inizio <input id="sim-start" type="date" value="2026-05-01" required></label>
+      </form>
+      <p id="sim-error" class="banner bad" role="alert" hidden></p>
+      <div id="sim-body">
+        <article class="card">
+          <div class="head"><h2>Water potential simulato</h2><ul id="sim-legend" class="legend"></ul></div>
+          <div id="sim-chart" class="chart tall"></div>
+          <div class="player">
+            <button id="play" class="btn primary">Avvia</button>
+            <input id="sim-day" type="range" min="0" max="0" value="0" aria-label="Giorno della simulazione">
+            <strong id="sim-date"></strong>
+          </div>
+          <details><summary>Dati in tabella</summary><div id="sim-table" class="table"></div></details>
+        </article>
+        <div class="row">
+          <article class="card half" id="sim-calendar"></article>
+          <article class="card half" id="sim-none"></article>
+        </div>
+        <article class="card">
+          <h2>Acqua che manca nel suolo, mm</h2>
+          <div id="soil-chart" class="chart short"></div>
+          <p class="soft">In alto il suolo è pieno; più la linea scende, più è asciutto. Meteo reale, suolo calcolato con FAO-56.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="tooltip" hidden></div>
+</body>
+</html>
