@@ -1,6 +1,7 @@
 import { initCommands, render as renderCommands } from "./commands.js";
 import { $ } from "./format.js";
 import { initRange } from "./range.js";
+import { initStatus } from "./status.js";
 import { initSimulation, loadSimulation, pause } from "./simulation.js";
 import { initToday, loadDecision, loadToday } from "./today.js";
 
@@ -50,6 +51,7 @@ initRange(() => {
   if (loaded) loadDecision().catch(fail);
   if (currentView() === "simulazione") showView();
 });
+initStatus();
 initToday(fail);
 initCommands();
 initSimulation();

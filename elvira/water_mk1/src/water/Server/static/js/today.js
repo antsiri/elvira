@@ -1,4 +1,4 @@
-import { getDecision, getHistory } from "./api.js";
+import { getDecision, getHistory, sources } from "./api.js";
 import { barChart, lineChart } from "./chart.js";
 import { $, addDays, el, fullDay, legend, longDay, num, shortDay, table, wp } from "./format.js";
 import { range } from "./range.js";
@@ -8,21 +8,21 @@ const CHART_DAYS = 50;
 const LITERS_DAYS = 30;
 const IRRIGATED = 1; // the only zone with a model
 
-const state = { history: {}, day: null, zone: IRRIGATED, decision: null, error: "", busy: false };
+const state = { history: {}, day: null, zone: IRRIGATED, decision: null, error: "", missing: false, busy: false };
 let request = 0; // answers that arrive late are ignored
 
 /** Last advised litres, for "Comandi". Null when there is nothing to advise. */
 export const advice = () => (state.decision?.liters > 0 ? state.decision.liters : null);
 
 export async function loadToday() {
-  const [zone0, zone1] = await Promise.all([getHistory(0), getHistory(1)]);
+  const [zone0, zone1] = await getHistory();
   state.history = { 0: zone0, 1: zone1 };
   await loadDecision();
 }
 
 export async function loadDecision() {
   const mine = ++request;
-  Object.assign(state, { busy: true, decision: null, error: "" });
+  Object.assign(state, { busy: true, decision: null, error: "", missing: false });
   if (state.day) render();
   try {
     const decision = await getDecision(IRRIGATED, range, state.day);
@@ -33,6 +33,7 @@ export async function loadDecision() {
     if (mine !== request) return;
     if (!err.status || err.status >= 500) throw err;
     state.error = err.message;
+    state.missing = Boolean(err.missing);
     state.day ??= state.history[IRRIGATED].findLast((r) => r.wp != null)?.day ?? state.history[IRRIGATED].at(-1).day;
   } finally {
     if (mine === request) state.busy = false;
@@ -67,7 +68,7 @@ function lastDays(zone, n) {
 
 function render() {
   const rows = state.history[IRRIGATED], last = rows.at(-1).day;
-  $("subtitle").textContent = `${fullDay(state.day)}. Dati fino al ${longDay(last)} ${last.slice(0, 4)}`;
+  $("subtitle").textContent = `${fullDay(state.day)}. ${sources.history === "demo" ? "Dati di esempio" : "Dati"} fino al ${longDay(last)} ${last.slice(0, 4)}`;
   Object.assign($("day"), { min: rows[0].day, max: last, value: state.day });
   renderChart();
   renderDecision();
@@ -174,9 +175,10 @@ const REASONS = {
 };
 
 function renderWhy() {
-  const { decision: d, error, busy } = state;
+  const { decision: d, error, missing, busy } = state;
   const p = (text, className = "") => el("p", { className }, text);
   if (busy) return $("why").replaceChildren(p("Calcolo…", "soft"));
+  if (missing) return $("why").replaceChildren(p("Il server Python non calcola ancora la decisione. Comparirà qui appena l’endpoint sarà pronto."));
   if (!d) {
     return $("why").replaceChildren(p("Per questo giorno il server non dà un consiglio: di solito mancano i dati o il giorno non è completo."), p(`Server: ${error}`, "note"));
   }

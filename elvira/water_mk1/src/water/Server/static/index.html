@@ -15,6 +15,7 @@
     <div>
       <h1>Vigneto Elvira</h1>
       <p id="subtitle" class="soft">Carico i dati…</p>
+      <ul id="sources" class="sources" aria-label="Origine dei dati"></ul>
     </div>
     <nav class="tabs" aria-label="Sezioni">
       <a href="#oggi">Oggi</a>
@@ -38,6 +39,7 @@
   <main>
     <!-- OGGI -->
     <section id="oggi" class="view">
+      <p id="demo-today" class="banner" hidden>Dati inventati: misure, meteo e consiglio servono solo a provare la pagina. Quelli veri arriveranno dal server Python.</p>
       <div class="row">
         <article class="card wide">
           <div class="head">
@@ -175,6 +177,7 @@
       </form>
       <p id="sim-error" class="banner bad" role="alert" hidden></p>
       <div id="sim-body">
+        <p id="demo-sim" class="banner" hidden>Simulazione di esempio, con meteo inventato: quella vera arriverà dal server Python.</p>
         <article class="card">
           <div class="head"><h2>Water potential simulato</h2><ul id="sim-legend" class="legend"></ul></div>
           <div id="sim-chart" class="chart tall"></div>
@@ -192,7 +195,7 @@
         <article class="card">
           <h2>Acqua che manca nel suolo, mm</h2>
           <div id="soil-chart" class="chart short"></div>
-          <p class="soft">In alto il suolo è pieno; più la linea scende, più è asciutto. Meteo reale, suolo calcolato con FAO-56.</p>
+          <p class="soft">In alto il suolo è pieno; più la linea scende, più è asciutto. <span id="sim-source">Meteo reale</span>, suolo calcolato con FAO-56.</p>
         </article>
       </div>
     </section>

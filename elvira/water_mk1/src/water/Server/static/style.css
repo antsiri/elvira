@@ -58,6 +58,14 @@ strong { font-weight: 600; }
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-radius: 14px; border: 1px solid rgba(253, 230, 138, .5); background: rgba(253, 230, 138, .12); color: #fef3c7; }
 .banner.bad { border-color: rgba(251, 77, 109, .7); background: rgba(251, 77, 109, .18); color: #ffe4e6; }
 
+/* Where the data come from */
+.sources { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 14px; color: var(--soft); }
+.sources li { display: flex; align-items: center; gap: 7px; }
+.sources i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--soft); }
+.sources .live i { border-color: var(--good); background: var(--good); }
+.sources .demo i, .sources .missing i { border-color: var(--yellow); }
+.sources .error i { border-color: var(--bad); background: var(--bad); }
+
 /* TEXT */
 .soft { color: var(--soft); }
 .warn { color: #fecdd3; }
